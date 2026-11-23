@@ -228,9 +228,13 @@ window.__ModuleLoader__.load({
         detailActionIgnore: '忽略更新',
         detailActionRestore: '恢复更新',
         detailActionUninstall: '卸载',
-        detailUninstallConfirm: '确认卸载（再点一次）',
         detailUninstallHint: '确认卸载 {name}？会从 profile 移除该插件，可随时重新安装。',
         detailUninstallOk: '✅ {name} 已卸载',
+        detailConfirmDisableTitle: '停用插件？',
+
+        detailConfirmUninstallTitle: '卸载插件？',
+        detailConfirmDisable: '停用 {name}？停用后该插件立即不可用，可随时重新启用。',
+
         detailOpFailed: '操作失败：{error}',
         detailRestartHint: '部分改动需重启 dsh 后完全生效',
         installGuideRestart: '已安装 {name}。插件包内容已更新，需重启 dsh web 后才能完全生效；重启前请勿依赖新功能。',
@@ -623,9 +627,13 @@ window.__ModuleLoader__.load({
         detailActionIgnore: 'Ignore updates',
         detailActionRestore: 'Resume updates',
         detailActionUninstall: 'Uninstall',
-        detailUninstallConfirm: 'Confirm uninstall (click again)',
         detailUninstallHint: 'Uninstall {name}? This removes the plugin from the profile; you can reinstall anytime.',
         detailUninstallOk: '✅ {name} uninstalled',
+        detailConfirmDisableTitle: 'Disable plugin?',
+
+        detailConfirmUninstallTitle: 'Uninstall plugin?',
+        detailConfirmDisable: 'Disable {name}? It becomes unavailable immediately; you can enable it again anytime.',
+
         detailOpFailed: 'Action failed: {error}',
         detailRestartHint: 'Some changes need a dsh restart to take full effect',
         installGuideRestart: 'Installed {name}. The plugin package changed — restart dsh web for it to take full effect; do not rely on the new features before restarting.',
@@ -926,7 +934,7 @@ window.__ModuleLoader__.load({
 .dpk-rows{border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);overflow:hidden;}
 .dpk-row{display:block;padding:10px 14px;min-width:0;transition:background-color .12s ease;}
 .dpk-rowmain{display:flex;align-items:center;gap:10px;min-width:0;min-height:32px;}
-.dpk-rowdesc{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:26px;margin-top:3px;} /* 26=cb16+gap10，描述与头像左缘对齐（不缩到包名下） */
+.dpk-rowdesc{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:17px;white-space:normal;overflow-wrap:anywhere;padding-left:26px;margin-top:3px;} /* 26=cb16+gap10，描述与头像左缘对齐（不缩到包名下）；改多行完整显示，不再省略号截断 */
 .dpk-onlyup{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap;}
 .dpk-onlyup input{accent-color:var(--dsw-alias-brand-primary);margin:0;width:13px;height:13px;}
 /* 搜索框 + 只看可更新：同一组筛选控件 */
@@ -1144,6 +1152,9 @@ html[data-platform='darwin'] .dpk-ignorepop-backing{background:var(--dsw-alias-b
 .dpk-switch input:disabled{cursor:default;opacity:.35;}
 /* 导出弹框：比确认框宽（要列清单） */
 .dpk-modal.is-wide{width:520px;}
+/* 叠在详情弹框之上的二次确认框：必须比 .dpk-modalwrap 的 9999 更高，否则会被详情盖住 */
+.dpk-modalwrap.is-stacked{z-index:10001;}
+.dpk-modal.is-confirm{width:420px;}
 .dpk-modal.is-detail{width:720px;box-sizing:border-box;max-height:min(78vh,760px);overflow:auto;}
 /* 设置项较多：限制高度并让内容滚动，其余外观完全沿用 dpk-modal */
 .dpk-modal.is-settings{max-height:min(80vh,720px);overflow:auto;}
@@ -1210,8 +1221,15 @@ html[data-platform='darwin'] .dpk-ignorepop-backing{background:var(--dsw-alias-b
 .dpk-btn.is-primary:disabled,
 .dpk-btn.is-danger:disabled,
 .dpk-btn.is-success:disabled{opacity:.72;}
-/* 「已选 0 · 可更新 0」计数加深 */
-.dpk-selhint{color:var(--dsw-alias-label-secondary);font-size:12px;}
+/* 「已选 0 · 可更新 0」计数加深；定宽：隐形三位数文案叠同一格，数字变长不挤动右侧按钮 */
+.dpk-selhint{color:var(--dsw-alias-label-secondary);font-size:12px;display:inline-flex;}
+.dpk-selhint-stack{display:inline-grid;justify-items:start;font-variant-numeric:tabular-nums;}
+.dpk-selhint-stack>span{grid-area:1/1;white-space:nowrap;}
+.dpk-selhint-stack>span[aria-hidden="true"]{visibility:hidden;}
+/* 批量按钮里的计数：两位宽 + 等宽数字，0→24 时按钮本身也不变宽 */
+.dpk-cnum{display:inline-grid;justify-items:start;font-variant-numeric:tabular-nums;}
+.dpk-cnum>span{grid-area:1/1;white-space:nowrap;}
+.dpk-cnum>span[aria-hidden="true"]{visibility:hidden;}
 /* 主 CTA「＋ 安装插件」：实心品牌绿底 + 白字，对比拉满 */
 .dpk-splitbtn .dpk-btn.is-primary.dpk-splitmain,
 .dpk-splitbtn .dpk-btn.is-primary.dpk-splitcaret{background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground);font-weight:600;}
@@ -1242,6 +1260,56 @@ html:root .dpk-modalwrap{animation:none!important;}
 .dpk-modal.is-detail .dpk-path{font-size:12px;}
 .dpk-modal.is-detail .dpk-detailacts{gap:10px;}
 .dpk-modal.is-detail .dpk-hint{font-size:12px;color:var(--dsw-alias-label-secondary);}
+/* 插件页顶部「已安装 / 插件运维」页签条主题适配。
+   原生：轨道 bg=--dsw-alias-bg-module-platform（浅=bluish-60 灰 / 深=#353638），滑块 bg=bg-layer-3，
+   文字走 label token，本就随主题换色，并非写死。但深色玻璃主题下页面浮于壁纸，
+   原生「实心深灰轨道」= 深色滑块同色，整条像一块暗板、选中项分不清；浅色下也偏死板实色。
+   关键：作用域不能用 :has(.dpk-tbgroup)——切到「已安装」页时 keeper 内容卸载、.dpk-tbgroup 消失，
+   覆盖样式就失效回退成原生实心黑条（两个页签都黑）。改用插件页稳定结构：
+   section[data-plugin-panel] > ... > [data-plugin-header-part="tabs"] 里的页签组件，两种页签态都命中。
+   N 个页签时滑块宽度/位移由宿主按页签数用 JS 内联计算（calc((100% - n*inset)/n)），我们只改颜色/质感不改宽度，
+   所以多一个按钮也能自动适配。 */
+section[data-plugin-panel="true"] [data-plugin-header-part="tabs"] [class*="_tabs_1lga9_1"]{background:color-mix(in srgb, var(--dsw-alias-bg-module-platform) 45%, transparent)!important;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);backdrop-filter:blur(12px);}
+section[data-plugin-panel="true"] [data-plugin-header-part="tabs"] [class*="_tabs_1lga9_1"] [class*="_indicator_1lga9"]{background:var(--dsw-alias-bg-layer-3)!important;box-shadow:0 1px 2px rgba(0,0,0,.16),inset 0 0 0 .5px var(--dsw-alias-border-l2);}
+/* 插件运维「文案收尾」对比度守卫：由 dsh-cockpit 主题引擎采样壁纸后，在 section[data-plugin-panel="true"]
+   上打 data-cx-pp 极性（dark=深壁纸→文字翻浅；light=亮壁纸→文字翻深）。此处只覆盖 keeper 自己的 .dpk-*
+   表面，绝不改宿主选择器；极性属性缺失时全部规则不生效，回退到原有静态 token。 */
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-rows,
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-listhead,
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-batchbar{--dsw-alias-label-primary:#f5f3ef;--dsw-alias-label-primary-inverted:#353638;--dsw-alias-label-secondary:rgba(245,243,239,.90);--dsw-alias-label-tertiary:rgba(245,243,239,.78);--dsw-alias-label-quaternary:rgba(245,243,239,.66);--dsw-alias-label-dimmed:rgba(245,243,239,.58);}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-rows{background:color-mix(in srgb,#000 30%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-summary,
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-hint{color:rgba(245,243,239,.92)!important;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-sortbtn{color:rgba(245,243,239,.9)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-sortbtn .dpk-iqchev{color:rgba(245,243,239,.72)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-toolbar .dpk-onlyup,
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-toolbar .dpk-lastcheck{color:rgba(245,243,239,.88)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-toolbar .dpk-btn:not(.is-primary):not(.dpk-splitmain):not(.dpk-splitcaret){color:rgba(245,243,239,.9)!important;border-color:rgba(255,255,255,.28)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-rows,
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-listhead,
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-batchbar{--dsw-alias-label-primary:#0f1115;--dsw-alias-label-primary-inverted:#ffffff;--dsw-alias-label-secondary:#40464d;--dsw-alias-label-tertiary:#5f656c;--dsw-alias-label-quaternary:#737981;--dsw-alias-label-dimmed:#838990;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-rows{background:color-mix(in srgb,#fff 42%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-summary,
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-hint{color:#1a1d21!important;text-shadow:none;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-sortbtn{color:#1a1d21!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-sortbtn .dpk-iqchev{color:#5f656c!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-toolbar .dpk-onlyup,
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-toolbar .dpk-lastcheck{color:#1a1d21!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-toolbar .dpk-btn:not(.is-primary):not(.dpk-splitmain):not(.dpk-splitcaret){color:#1a1d21!important;border-color:rgba(0,0,0,.22)!important;}
+/* 搜索框：深壁纸上白 25% 玻璃 + 深色字看不见 → 深极性改深玻璃+浅字，浅极性反向 */
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-toolbar .dpk-searchinput{background:color-mix(in srgb,#000 30%,transparent)!important;border-color:rgba(255,255,255,.28)!important;color:rgba(245,243,239,.92)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-toolbar .dpk-searchinput::placeholder{color:rgba(245,243,239,.55)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-toolbar .dpk-searchinput{background:color-mix(in srgb,#fff 55%,transparent)!important;border-color:rgba(0,0,0,.22)!important;color:#0f1115!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-toolbar .dpk-searchinput::placeholder{color:#5f656c!important;}
+/* 顶部页签条未选中项：深壁纸上深字看不清 → 翻浅（选中项是白底 pill，保持深字不动） */
+section[data-plugin-panel="true"][data-cx-pp="dark"] [data-plugin-header-part="tabs"] button[class*="_tab_1lga9_1"][aria-selected="false"]{color:rgba(245,243,239,.82)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] [data-plugin-header-part="tabs"] button[class*="_tab_1lga9_1"][aria-selected="false"]{color:#1a1d21!important;}
+/* 弹框（高级配置 / 插件详情）：深壁纸极性下把 modal 从「白 25% 玻璃」改成深玻璃 + 浅字；
+   子表面 bg-layer-* 同步压深，避免输入框 / 版本胶囊又变回浅色块。 */
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-modal{background:color-mix(in srgb,#141619 62%,transparent)!important;border-color:rgba(247,245,239,.16)!important;-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);--dsw-alias-label-primary:#f7f5ef;--dsw-alias-label-primary-inverted:#15171b;--dsw-alias-label-secondary:rgba(247,245,239,.90);--dsw-alias-label-tertiary:rgba(247,245,239,.74);--dsw-alias-label-quaternary:rgba(247,245,239,.62);--dsw-alias-label-dimmed:rgba(247,245,239,.55);--dsw-alias-bg-layer-1:rgba(28,31,35,.55);--dsw-alias-bg-layer-2:rgba(28,31,35,.50);--dsw-alias-bg-layer-3:rgba(28,31,35,.50);}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-modal .dpk-input{color:#f7f5ef!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-modal .dpk-input::placeholder{color:rgba(247,245,239,.55)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-modal{background:rgba(255,255,255,.82)!important;}
 `;
     let cssTag = null;
     function injectCss() {
@@ -2539,8 +2607,9 @@ function countChecks(plugins, kinds) {
     // 统一弹框外壳：遮罩 + 居中 + 系统弹框行为（点遮罩关闭 / Esc 关闭 / Tab 焦点锁在框内 /
     // aria-modal 语义 / 打开时锁定背景滚动 / 焦点移入与还原）。
     // 所有二级弹框（确认 / 导出 / 导入 / 高级配置）都经它渲染，外观与交互一致。
-    function Modal({ onClose, className, ariaLabel, children }) {
+    function Modal({ onClose, className, wrapClassName, ariaLabel, children }) {
       const dialogRef = React.useRef(null);
+      const wrapRef = React.useRef(null);
       // 打开期间：锁定背景滚动、焦点移入弹框首元素，关闭时还原焦点。
       React.useEffect(() => {
         const prevActive = document.activeElement;
@@ -2570,6 +2639,10 @@ function countChecks(plugins, kinds) {
       // 因为弹框渲染在应用根内部，故用 Tab 循环把焦点锁在弹框内）。
       React.useEffect(() => {
         const onKey = (e) => {
+          // 叠层守卫：上层确认框打开时，下层的弹框不再抢 Esc / Tab，
+          // 否则一次 Esc 会把确认框和详情一起关掉。
+          const top = document.querySelector('.dpk-modalwrap.is-stacked');
+          if (top && top !== wrapRef.current) return;
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose?.(); return; }
           if (e.key !== 'Tab') return;
           const dialog = dialogRef.current;
@@ -2587,7 +2660,8 @@ function countChecks(plugins, kinds) {
         return () => window.removeEventListener('keydown', onKey, true);
       }, [onClose]);
       return h('div', {
-        className: 'dpk-modalwrap',
+        ref: wrapRef,
+        className: `dpk-modalwrap${wrapClassName ? ` ${wrapClassName}` : ''}`,
         // 只有点中遮罩本身（不是冒泡自内容）才关闭
         onMouseDown: (e) => { if (e.target === e.currentTarget) onClose?.(); },
       },
@@ -2638,7 +2712,7 @@ function countChecks(plugins, kinds) {
         className: 'dpk-ignorepop',
         role: 'menu',
         'aria-label': t('ignorePopTitle'),
-        style: { left: pop.left, top: pop.top },
+        style: { left: pop.left, top: pop.top, ...(pop.z != null ? { zIndex: pop.z } : null) },
       },
         // 两个装饰层必须在内容层之前，都靠 z-index:-1 与根的 isolation 兜住
         h('div', { className: 'dpk-ignorepop-layer dpk-ignorepop-backing' }),
@@ -3176,7 +3250,8 @@ function countChecks(plugins, kinds) {
       const [detail, setDetail] = React.useState(null); // {loading,error,bundle}
       const [detailBusy, setDetailBusy] = React.useState(false);
       const [detailFlash, setDetailFlash] = React.useState(null); // {ok,text}
-      const [uninstallArm, setUninstallArm] = React.useState(false); // 卸载二次确认（按钮二次点击）
+      // 详情页操作的二次确认（停用/启用/卸载都先弹确认框，不在详情里直接生效）
+      const [detailConfirm, setDetailConfirm] = React.useState(null); // {kind, bundle, name}
 
       const loadDetail = React.useCallback(async (name) => {
         setDetail((prev) => (prev ? { ...prev, loading: true, error: null } : { loading: true, error: null, bundle: null }));
@@ -3194,7 +3269,7 @@ function countChecks(plugins, kinds) {
         setDetailName(null);
         setDetail(null);
         setDetailFlash(null);
-        setUninstallArm(false);
+        setDetailConfirm(null);
       }, []);
 
       const openDetail = React.useCallback((entry) => {
@@ -3203,7 +3278,7 @@ function countChecks(plugins, kinds) {
         setDetailName(name);
         setDetail(null);
         setDetailFlash(null);
-        setUninstallArm(false);
+        setDetailConfirm(null);
         void loadDetail(name);
       }, [loadDetail]);
 
@@ -3236,8 +3311,6 @@ function countChecks(plugins, kinds) {
 
       const detailUninstall = React.useCallback(async (bundle) => {
         if (!bundle || !bundle.name) return;
-        if (!uninstallArm) { setUninstallArm(true); return; } // 第一次点只上膛，第二次才真删
-        setUninstallArm(false);
         setDetailBusy(true);
         try {
           const res = unwrapEnvelopeStrict(await pmFace.removeBundle(bundle.name));
@@ -3252,7 +3325,7 @@ function countChecks(plugins, kinds) {
         } finally {
           setDetailBusy(false);
         }
-      }, [closeDetail, load, pushInstallNotice, t, uninstallArm]);
+      }, [closeDetail, load, pushInstallNotice, t]);
 
       // 语言切换只重渲染文案，不重拉数据（拉数据由刷新按钮/批量后触发）
       React.useEffect(() => { void load({ silent: cacheRef.current != null }); }, [load]);
@@ -3772,6 +3845,7 @@ function countChecks(plugins, kinds) {
         setIgnorePop({
           left,
           top,
+          z: 10000,
           names,
           anchor,
           versionDisabled: withVersion === 0,
@@ -4351,46 +4425,71 @@ function countChecks(plugins, kinds) {
       // 四个按钮点击后弹二次确认框（列出将处理的插件），确认才执行。
       const batchBar = !batchRunning
         ? h('div', { className: 'dpk-batchbar' },
-          h('span', { className: 'dpk-selhint' }, t('selHint', { sel: selCount, upd: updatableCount })),
+          // 计数区定宽：真实文案 + 一份三位数的隐形文案叠在同一格，
+          // 选中数从 0 变 12 时宽度不变，右侧按钮行不会左右跳。
+          h('span', { className: 'dpk-selhint' },
+            h('span', { className: 'dpk-selhint-stack' },
+              h('span', { className: 'is-cur' }, t('selHint', { sel: selCount, upd: updatableCount })),
+              h('span', { 'aria-hidden': 'true' }, t('selHint', { sel: '000', upd: '000' })),
+            ),
+          ),
           h('button', {
             className: 'dpk-btn is-success',
             type: 'button',
             // 更新入队不走全局锁：显式不含 batchRunning（运行中本条工具条整体隐藏，追加靠行内按钮）
             disabled: loading || checking || updatableCount === 0,
             onClick: () => onBatchBtn('update'),
-          }, `${t('batchUpdate')} (${updatableCount})`),
+          }, t('batchUpdate'), h('span', { className: 'dpk-cnum' },
+              h('span', null, ` (${updatableCount})`),
+              h('span', { 'aria-hidden': 'true' }, ' (00)'),
+            )),
           // 忽略所选：与行内按钮共用同一个气泡，目标换成 names 数组
           h('button', {
             className: 'dpk-btn',
             type: 'button',
             disabled: busy || ignorableCount === 0,
             onClick: (e) => openIgnorePop(ignorableNames, e.currentTarget),
-          }, `${t('ignoreSelected')} (${ignorableCount})`),
+          }, t('ignoreSelected'), h('span', { className: 'dpk-cnum' },
+              h('span', null, ` (${ignorableCount})`),
+              h('span', { 'aria-hidden': 'true' }, ' (00)'),
+            )),
           h('button', {
             className: 'dpk-btn',
             type: 'button',
             disabled: busy || enableCount === 0,
             onClick: () => onBatchBtn('enable'),
-          }, `${t('batchEnable')} (${enableCount})`),
+          }, t('batchEnable'), h('span', { className: 'dpk-cnum' },
+              h('span', null, ` (${enableCount})`),
+              h('span', { 'aria-hidden': 'true' }, ' (00)'),
+            )),
           h('button', {
             className: 'dpk-btn',
             type: 'button',
             disabled: busy || disableCount === 0,
             onClick: () => onBatchBtn('disable'),
-          }, `${t('batchDisable')} (${disableCount})`),
+          }, t('batchDisable'), h('span', { className: 'dpk-cnum' },
+              h('span', null, ` (${disableCount})`),
+              h('span', { 'aria-hidden': 'true' }, ' (00)'),
+            )),
           h('button', {
             className: 'dpk-btn is-danger',
             type: 'button',
             disabled: busy || selCount === 0,
             onClick: () => onBatchBtn('uninstall'),
-          }, `${t('batchUninstall')} (${selCount})`),
+          }, t('batchUninstall'), h('span', { className: 'dpk-cnum' },
+              h('span', null, ` (${selCount})`),
+              h('span', { 'aria-hidden': 'true' }, ' (00)'),
+            )),
           // 导出所选：放在「卸载所选」右侧（导出是保留性操作，视觉上独立于破坏性操作）
           h('button', {
             className: 'dpk-btn',
             type: 'button',
             disabled: busy || selCount === 0,
             onClick: () => { void openExportDialog(); },
-          }, `${t('batchExport')} (${selCount})`),
+          }, t('batchExport'), h('span', { className: 'dpk-cnum' },
+              h('span', null, ` (${selCount})`),
+              h('span', { 'aria-hidden': 'true' }, ' (00)'),
+            )),
           // 导入所选：紧跟导出（文件驱动，与勾选集无关，故不禁用）
           h('button', {
             className: 'dpk-btn',
@@ -5289,7 +5388,11 @@ function countChecks(plugins, kinds) {
                 type: 'button',
                 key: 'toggle',
                 disabled: detailBusy || batchRunning,
-                onClick: () => { void detailSetEnabled(bundle, disabledNow); },
+                onClick: () => {
+                  // 停用先确认；启用是低风险可逆操作，直接生效
+                  if (disabledNow) void detailSetEnabled(bundle, true);
+                  else setDetailConfirm({ kind: 'disable', bundle, name: entry.name });
+                },
               }, disabledNow ? t('detailActionEnable') : t('detailActionDisable')));
             }
             if (canIgnore) {
@@ -5315,8 +5418,8 @@ function countChecks(plugins, kinds) {
                 type: 'button',
                 key: 'uninstall',
                 disabled: detailBusy || batchRunning,
-                onClick: () => { void detailUninstall(bundle); },
-              }, uninstallArm ? t('detailUninstallConfirm', { name: entry.name }) : t('detailActionUninstall')));
+                onClick: () => setDetailConfirm({ kind: 'uninstall', bundle, name: entry.name }),
+              }, t('detailActionUninstall')));
             }
             return h(Modal, {
               className: 'is-wide is-detail',
@@ -5374,9 +5477,6 @@ function countChecks(plugins, kinds) {
                 actions.length
                   ? h('div', { className: 'dpk-detailacts' }, actions)
                   : h('div', { className: 'dpk-hint' }, t('officialReadonly')),
-                uninstallArm
-                  ? h('div', { className: 'dpk-banner' }, h('span', null, t('detailUninstallHint', { name: detailName })))
-                  : null,
                 h('div', { className: 'dpk-hint' }, t('detailRestartHint')),
               ),
               detailFlash
@@ -5385,6 +5485,46 @@ function countChecks(plugins, kinds) {
                 : null,
             );
           })();
+
+      // 详情页二次确认：停用 / 启用 / 卸载都在这里确认，确认前不改动插件状态
+      const detailConfirmModal = (() => {
+        if (!detailConfirm) return null;
+        const kind = detailConfirm.kind;
+        const name = detailConfirm.name || '';
+        const titleMap = { disable: 'detailConfirmDisableTitle', uninstall: 'detailConfirmUninstallTitle' };
+        const opLabel = kind === 'uninstall' ? t('detailActionUninstall') : t('detailActionDisable');
+        const desc = kind === 'uninstall'
+          ? t('detailUninstallHint', { name })
+          : t('detailConfirmDisable', { name });
+        return h(Modal, {
+          className: 'is-confirm',
+          wrapClassName: 'is-stacked',
+          ariaLabel: t(titleMap[kind]),
+          onClose: () => setDetailConfirm(null),
+        },
+          h('div', { className: 'dpk-mtitle' }, t(titleMap[kind])),
+          h('div', { className: 'dpk-hint' }, desc),
+          h('div', { className: 'dpk-mfoot' },
+            h('button', {
+              className: 'dpk-btn',
+              type: 'button',
+              autoFocus: true,
+              onClick: () => setDetailConfirm(null),
+            }, t('dialogCancel')),
+            h('button', {
+              className: `dpk-btn is-primary${kind === 'uninstall' ? ' is-danger' : ''}`,
+              type: 'button',
+              onClick: () => {
+                const target = detailConfirm;
+                setDetailConfirm(null);
+                if (!target) return;
+                if (target.kind === 'uninstall') void detailUninstall(target.bundle);
+                else void detailSetEnabled(target.bundle, false);
+              },
+            }, t('dialogOkOp', { op: opLabel })),
+          ),
+        );
+      })();
 
       // 行渲染（列表视图与分组视图共用一份 props，改一处两视图同步生效）
       const rowOf = (entry) => h(Row, {
@@ -5438,6 +5578,7 @@ function countChecks(plugins, kinds) {
         importModal,
         installQueueModal,
         detailModal,
+        detailConfirmModal,
         settingsModal,
         h(IgnorePop, { pop: ignorePop, onPick: doPickIgnore, onClose: closeIgnorePop }),
         h(InstallSourcePop, { pop: installMenu, onPick: pickInstallSource, onClose: closeInstallMenu }),
