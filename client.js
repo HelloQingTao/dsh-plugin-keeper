@@ -966,7 +966,7 @@ window.__ModuleLoader__.load({
 .dpk-cb:disabled{cursor:default;opacity:.35;}
 .dpk-dot{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-label-caption);flex:none;}
 .dpk-dot.on{background:var(--dsw-alias-state-success-primary);}
-.dpk-name{font-family:${MONO};font-size:13px;font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.dpk-name{font-family:${MONO};font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 .dpk-ver{font-family:${MONO};font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none;max-width:16ch;overflow:hidden;text-overflow:ellipsis;}
 .dpk-badge{font-size:10px;line-height:16px;padding:0 7px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);background:0 0;color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none;}
 .dpk-open{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex:none;border:none;border-radius:var(--dsw-radius-sm,4px);padding:0;background:0 0;color:var(--dsw-alias-label-caption);cursor:pointer;text-decoration:none;transition:color .12s,background .12s;}
@@ -1278,6 +1278,11 @@ section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-rows,
 section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-listhead,
 section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-batchbar{--dsw-alias-label-primary:#f5f3ef;--dsw-alias-label-primary-inverted:#353638;--dsw-alias-label-secondary:rgba(245,243,239,.90);--dsw-alias-label-tertiary:rgba(245,243,239,.78);--dsw-alias-label-quaternary:rgba(245,243,239,.66);--dsw-alias-label-dimmed:rgba(245,243,239,.58);}
 section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-rows{background:color-mix(in srgb,#000 30%,transparent)!important;}
+/* 列表行选中/hover 态背景：守卫此前只翻了文字 token 与容器底色，漏翻了这两处行背景 →
+   深壁纸+浅主题时白字压浅底、浅壁纸+深主题时深色字压深底，都看不清。按极性把行本身也翻到同系底色。 */
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-row:hover{background:color-mix(in srgb,#f5f3ef 11%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-row.is-selected{background:color-mix(in srgb,#141619 46%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-row.is-selected:hover{background:color-mix(in srgb,#141619 58%,transparent)!important;}
 section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-summary,
 section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-hint{color:rgba(245,243,239,.92)!important;text-shadow:0 1px 2px rgba(0,0,0,.5);}
 section[data-plugin-panel="true"][data-cx-pp="dark"] .dpk-sortbtn{color:rgba(245,243,239,.9)!important;}
@@ -1289,6 +1294,9 @@ section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-rows,
 section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-listhead,
 section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-batchbar{--dsw-alias-label-primary:#0f1115;--dsw-alias-label-primary-inverted:#ffffff;--dsw-alias-label-secondary:#40464d;--dsw-alias-label-tertiary:#5f656c;--dsw-alias-label-quaternary:#737981;--dsw-alias-label-dimmed:#838990;}
 section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-rows{background:color-mix(in srgb,#fff 42%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-row:hover{background:color-mix(in srgb,#0f1115 9%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-row.is-selected{background:color-mix(in srgb,#fff 82%,transparent)!important;}
+section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-row.is-selected:hover{background:color-mix(in srgb,#fff 90%,transparent)!important;}
 section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-summary,
 section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-hint{color:#1a1d21!important;text-shadow:none;}
 section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-sortbtn{color:#1a1d21!important;}
