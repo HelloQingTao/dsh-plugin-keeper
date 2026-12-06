@@ -2,7 +2,7 @@
 
 [English](#english) | [中文](#中文)
 
-![插件运维面板](https://raw.githubusercontent.com/HelloQingTao/dsh-plugin-keeper/master/docs/screenshot.png)
+![插件运维面板](https://raw.githubusercontent.com/HelloQingTao/dsh-plugin-keeper/master/docs/screenshot.webp)
 
 ## English
 
