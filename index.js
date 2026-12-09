@@ -24,7 +24,7 @@ import { loadQueueFile, saveQueueFile } from './install-queue-store.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { join, dirname, basename, isAbsolute, normalize } from 'node:path';
+import { join, dirname, basename, isAbsolute, normalize, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { request } from 'undici';
 import { gt, satisfies, valid } from 'semver';
@@ -2510,7 +2510,8 @@ export function createExportDownloadHandler() {
     const root = exportsRootOf();
     const path = join(root, filename);
     // 双保险：文件名已白名单，这里再确认解析结果仍在导出目录内
-    if (!path.startsWith(`${root}/`)) {
+    // 注意用 path.sep 而非硬编码 '/'：join() 在 Windows 产出反斜杠，写死 '/' 会误判越界（issue #1）
+    if (path !== root && !path.startsWith(root + sep)) {
       res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
       res.end(`${JSON.stringify({ ok: false, error: 'path escapes export root' })}\n`);
       return;
