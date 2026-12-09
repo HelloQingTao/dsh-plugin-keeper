@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.13 (2026-12-09)
+
+### English
+
+- **Fixed: export download on Windows** — Exporting plugins on Windows no longer fails with a "failed to download the export package" message; the exported zip now downloads normally.
+
+### 中文
+
+- **修复：Windows 下导出包下载失败** — 在 Windows 上导出插件时不再提示「导出包下载失败」，导出的压缩包可以正常下载。
+
 ## 0.3.12 (2026-11-17)
 
 ### 中文

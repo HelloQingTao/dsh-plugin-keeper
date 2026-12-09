@@ -1,0 +1,198 @@
+# Repository Activity → DingTalk
+#
+# Pushes a DingTalk group message for (almost) every repository activity:
+# issues, pull requests, comments, reviews, discussions, releases, stars,
+# forks, and collaborator changes. Runs on GitHub's runners, so the outbound
+# call to oapi.dingtalk.com comes from GitHub — it works behind the GFW.
+#
+# Setup (in this repo):
+#   Settings → Secrets and variables → Actions → New repository secret
+#     DINGTALK_WEBHOOK : bot webhook URL (https://oapi.dingtalk.com/robot/send?access_token=...)
+#     DINGTALK_SECRET  : the bot's "加签" secret (recommended). Empty = plain webhook.
+#   Create the bot in a DingTalk group: 群设置 → 智能群助手 → 添加机器人 → 自定义.
+#
+# NOTE: account-level events such as "someone followed you" are NOT repository
+# events and cannot be delivered by any repo workflow. Use the GitHub Mobile app
+# (or email notifications) for those.
+name: Repo Activity Notify (DingTalk)
+
+on:
+  issues:
+    types: [opened, reopened, closed, edited, assigned, unassigned, labeled, unlabeled]
+  pull_request:
+    types: [opened, reopened, closed, ready_for_review, review_requested, synchronize]
+  pull_request_review:
+    types: [submitted, dismissed]
+  pull_request_review_comment:
+    types: [created]
+  issue_comment:
+    types: [created]
+  discussion:
+    types: [created, answered]
+  discussion_comment:
+    types: [created]
+  release:
+    types: [published]
+  watch:
+    types: [started]
+  fork:
+  member:
+    types: [added, removed]
+  public:
+  # Manual run for testing after the secrets are set.
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Push activity to DingTalk
+        env:
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
+          # "false" = do not @everyone in the group (less noisy for high-frequency events).
+          AT_ALL: 'true'
+        run: |
+          python3 - <<'PY'
+          import os, json, time, hmac, hashlib, base64
+          import urllib.parse, urllib.request
+          from datetime import datetime, timezone, timedelta
+
+          BJ = timezone(timedelta(hours=8))
+
+          webhook = os.environ.get("DINGTALK_WEBHOOK", "").strip()
+          secret = os.environ.get("DINGTALK_SECRET", "").strip()
+          at_all = os.environ.get("AT_ALL", "true").lower() == "true"
+          name = os.environ.get("GITHUB_EVENT_NAME", "").strip()
+          if not webhook:
+              raise SystemExit("DINGTALK_WEBHOOK secret is empty — add it in Settings → Secrets → Actions.")
+
+          ev = {}
+          path = os.environ.get("GITHUB_EVENT_PATH")
+          if path and os.path.exists(path):
+              with open(path, encoding="utf-8") as f:
+                  ev = json.load(f)
+
+          action = ev.get("action", "")
+          repo_obj = ev.get("repository") or {}
+          repo = repo_obj.get("full_name", "") or os.environ.get("GITHUB_REPOSITORY", "")
+          sender = (ev.get("sender") or {}).get("login", "")
+
+          def trunc(s, n=200):
+              s = (s or "").replace("\r", "").strip()
+              return s if len(s) <= n else s[:n] + "…"
+
+          lines, link, emoji, label = [], "", "🔔", name
+
+          if name == "issues":
+              it = ev.get("issue") or {}
+              labels = {"opened": "新 Issue", "reopened": "Issue 重开", "closed": "Issue 关闭",
+                        "edited": "Issue 编辑", "assigned": "Issue 指派", "unassigned": "Issue 取消指派",
+                        "labeled": "Issue 加标签", "unlabeled": "Issue 去标签"}
+              label, emoji = labels.get(action, "Issue " + action), ("🆕" if action == "opened" else "📌")
+              lines = [f"> **#{it.get('number')}** {it.get('title','')}",
+                       f"- 提交人：@{it.get('user',{}).get('login','')}"]
+              link = it.get("html_url", "")
+          elif name in ("pull_request", "pull_request_target"):
+              pr = ev.get("pull_request") or {}
+              if action == "closed" and pr.get("merged"):
+                  label, emoji = "PR 已合并", "✅"
+              else:
+                  plabels = {"opened": "新 PR", "reopened": "PR 重开", "closed": "PR 关闭",
+                             "synchronize": "PR 新提交", "ready_for_review": "PR 可评审",
+                             "review_requested": "PR 请求评审"}
+                  label, emoji = plabels.get(action, "PR " + action), ("🔀" if action in ("opened", "reopened") else "📎")
+              lines = [f"> **#{pr.get('number')}** {pr.get('title','')}",
+                       f"- 提交人：@{pr.get('user',{}).get('login','')}"]
+              link = pr.get("html_url", "")
+          elif name == "issue_comment":
+              c = ev.get("comment") or {}
+              it = ev.get("issue") or {}
+              label = "PR 评论" if "pull_request" in it else "Issue 评论"
+              emoji = "💬"
+              lines = [f"> **#{it.get('number')}** {it.get('title','')}",
+                       f"- 评论人：@{c.get('user',{}).get('login','')}",
+                       f"- 内容：{trunc(c.get('body'))}"]
+              link = c.get("html_url", "") or it.get("html_url", "")
+          elif name in ("pull_request_review", "pull_request_review_comment"):
+              pr = ev.get("pull_request") or {}
+              rev = ev.get("review") or ev.get("comment") or {}
+              label = "PR 评审" if name == "pull_request_review" else "PR 行内评论"
+              emoji = "🧐" if name == "pull_request_review" else "💬"
+              lines = [f"> **#{pr.get('number')}** {pr.get('title','')}",
+                       f"- 评审人：@{rev.get('user',{}).get('login','')}"]
+              if rev.get("state"):
+                  lines.append(f"- 结论：{rev.get('state')}")
+              if rev.get("body"):
+                  lines.append(f"- 内容：{trunc(rev.get('body'))}")
+              link = rev.get("html_url") or pr.get("html_url", "")
+          elif name == "discussion":
+              d = ev.get("discussion") or {}
+              label, emoji = "新讨论", "🗣️"
+              lines = [f"> **#{d.get('number')}** {d.get('title','')}",
+                       f"- 发起人：@{d.get('user',{}).get('login','')}"]
+              link = d.get("html_url", "")
+          elif name == "discussion_comment":
+              d = ev.get("discussion") or {}
+              c = ev.get("comment") or {}
+              label, emoji = "讨论评论", "💬"
+              lines = [f"> **#{d.get('number')}** {d.get('title','')}",
+                       f"- 评论人：@{c.get('user',{}).get('login','')}",
+                       f"- 内容：{trunc(c.get('body'))}"]
+              link = c.get("html_url", "") or d.get("html_url", "")
+          elif name == "release":
+              r = ev.get("release") or {}
+              label, emoji = "新版本发布", "🚀"
+              lines = [f"> **{r.get('tag_name','')}** {r.get('name','')}",
+                       f"- 发布人：@{r.get('author',{}).get('login','')}"]
+              link = r.get("html_url", "")
+          elif name == "watch":
+              label, emoji = "收到 Star ⭐", "⭐"
+              lines = [f"- 来自 @{sender}",
+                       f"- 当前 Star 数：{repo_obj.get('stargazers_count','')}"]
+              link = repo_obj.get("html_url", "")
+          elif name == "fork":
+              fk = ev.get("forkee") or {}
+              label, emoji = "仓库被 Fork", "🍴"
+              lines = [f"- 来自 @{sender}", f"- Fork 到：{fk.get('full_name','')}"]
+              link = fk.get("html_url", "") or repo_obj.get("html_url", "")
+          elif name == "member":
+              label, emoji = "协作成员变化", "👥"
+              lines = [f"- 成员：@{ev.get('member',{}).get('login','')}", f"- 操作：{action}"]
+              link = repo_obj.get("html_url", "")
+          elif name == "public":
+              label, emoji = "仓库转为公开", "🌍"
+              link = repo_obj.get("html_url", "")
+          else:
+              label = label or "仓库活动"
+              link = repo_obj.get("html_url", "")
+
+          now = datetime.now(BJ).strftime("%Y-%m-%d %H:%M")
+          text = f"### {emoji} {repo} · {label}\n\n" + "\n".join(l for l in lines if l)
+          if link:
+              text += f"\n\n[👉 点这里查看]({link})"
+          text += f"\n\n{now}（北京时间）· 触发者 @{sender}"
+
+          payload = {
+              "msgtype": "markdown",
+              "markdown": {"title": f"{repo} · {label}", "text": text},
+              "at": {"isAtAll": at_all},
+          }
+
+          # 加签: DingTalk requires timestamp + HMAC-SHA256 signature appended to the URL.
+          if secret:
+              ts = str(round(time.time() * 1000))
+              string_to_sign = f"{ts}\n{secret}"
+              digest = hmac.new(secret.encode("utf-8"), string_to_sign.encode("utf-8"), hashlib.sha256).digest()
+              sign = urllib.parse.quote_plus(base64.b64encode(digest))
+              sep = "&" if "?" in webhook else "?"
+              webhook = f"{webhook}{sep}timestamp={ts}&sign={sign}"
+
+          data = json.dumps(payload).encode("utf-8")
+          req = urllib.request.Request(webhook, data=data, headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              body = resp.read().decode("utf-8")
+          print("DingTalk response:", body)
+          if json.loads(body).get("errcode") != 0:
+              raise SystemExit(f"DingTalk rejected the message: {body}")
+          PY
