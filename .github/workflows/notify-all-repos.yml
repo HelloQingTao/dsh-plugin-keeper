@@ -1,0 +1,166 @@
+name: All-Repos Activity Notify (DingTalk)
+
+# 用一个中心仓库轮询「你 GitHub 账号的通知收件箱」（GET /notifications），
+# 把「所有仓库」的 issue / PR / 评论 / 评审 / @我 / 指派 等新通知推送到钉钉。
+# 需要在仓库 Secrets 里配置：
+#   GH_NOTIFY_TOKEN   —— 带 notifications 权限的 PAT（classic: 勾 notifications 即可）
+#   DINGTALK_WEBHOOK  —— 钉钉自定义机器人 webhook
+#   DINGTALK_SECRET   —— 可选，若机器人开启了「加签」才需要
+#
+# 注：这是「收件箱级」通知，天然覆盖你名下 / 你订阅的所有仓库；
+#     但 star / fork / 被关注 这类不进收件箱的事件它抓不到（需要账号级 webhook/GitHub App）。
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # 每 10 分钟（GitHub 定时任务最小粒度 5 分钟且常有延迟）
+  workflow_dispatch:          # 手动触发（可用来验证连接）
+
+concurrency:
+  group: notify-all-repos
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore cursor
+        uses: actions/cache@v4
+        with:
+          path: notify-state.json
+          key: notify-state-${{ github.run_id }}
+          restore-keys: |
+            notify-state-
+
+      - name: Poll GitHub notifications and push to DingTalk
+        env:
+          GH_NOTIFY_TOKEN: ${{ secrets.GH_NOTIFY_TOKEN }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
+          AT_ALL: 'false'
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os, json, time, hmac, hashlib, base64, urllib.parse, urllib.request
+          from datetime import datetime, timezone, timedelta
+
+          BJ = timezone(timedelta(hours=8))
+          STATE = "notify-state.json"
+
+          token   = os.environ.get("GH_NOTIFY_TOKEN", "").strip()
+          webhook = os.environ.get("DINGTALK_WEBHOOK", "").strip()
+          secret  = os.environ.get("DINGTALK_SECRET", "").strip()
+          at_all  = os.environ.get("AT_ALL", "false").lower() == "true"
+          event   = os.environ.get("GITHUB_EVENT_NAME", "")
+
+          if not webhook:
+              raise SystemExit("DINGTALK_WEBHOOK secret is empty — add it in Settings → Secrets → Actions.")
+          if not token:
+              raise SystemExit("GH_NOTIFY_TOKEN secret is empty — add a PAT with the 'notifications' scope.")
+
+          def api_get(url):
+              req = urllib.request.Request(url, headers={
+                  "Authorization": "Bearer " + token,
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "dsh-notify-bot",
+              })
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          notifs = api_get("https://api.github.com/notifications?all=false&per_page=50")
+
+          REASON = {
+              "mention": "有人@你", "review_requested": "请求你评审", "assign": "指派给你",
+              "author": "你发起的", "comment": "新评论", "subscribed": "订阅更新",
+              "state_change": "状态变更", "ci_activity": "CI 动态", "team_mention": "团队@",
+              "security_alert": "安全告警", "invitation": "邀请", "manual": "手动",
+              "approval_requested": "请求审批", "push": "推送",
+          }
+          TYPE_EMOJI = {
+              "Issue": "🐛", "PullRequest": "🔀", "Discussion": "🗣️", "Release": "🚀",
+              "Commit": "📦", "RepositoryVulnerabilityAlert": "🔒", "CheckSuite": "✅",
+              "SecurityAlert": "🔒",
+          }
+
+          def web_url(n):
+              subj = n.get("subject") or {}
+              u = subj.get("url") or ""
+              u = u.replace("https://api.github.com/repos", "https://github.com")
+              u = u.replace("/pulls/", "/pull/")
+              return u or (n.get("repository") or {}).get("html_url", "")
+
+          state = None
+          if os.path.exists(STATE):
+              try:
+                  with open(STATE, encoding="utf-8") as f:
+                      state = json.load(f)
+              except Exception:
+                  state = None
+
+          current_ids = set(str(n.get("id")) for n in notifs)
+          threads_state = (state or {}).get("threads", {}) if state else {}
+
+          new_items = []
+          baseline = state is None
+          if baseline:
+              # 首次运行：只建立基线，不把收件箱里现有的历史通知一次性刷屏
+              threads_state = {str(n.get("id")): n.get("updated_at", "") for n in notifs}
+              print("Baseline established with %d unread notification(s); no message pushed." % len(notifs))
+          else:
+              for n in notifs:
+                  tid = str(n.get("id"))
+                  upd = n.get("updated_at", "")
+                  if threads_state.get(tid) == upd:
+                      continue
+                  threads_state[tid] = upd
+                  repo = (n.get("repository") or {}).get("full_name", "")
+                  subj = n.get("subject") or {}
+                  title = subj.get("title", "")
+                  reason = n.get("reason", "")
+                  reason_zh = REASON.get(reason, reason)
+                  emoji = TYPE_EMOJI.get(subj.get("type", ""), "🔔")
+                  new_items.append((emoji, repo, reason_zh, title, web_url(n)))
+
+          # 只保留当前收件箱里仍存在的线程，防止无限增长
+          threads_state = {k: v for k, v in threads_state.items() if k in current_ids}
+
+          def push(text):
+              payload = {
+                  "msgtype": "markdown",
+                  "markdown": {"title": "GitHub 通知", "text": text},
+                  "at": {"isAtAll": at_all},
+              }
+              url = webhook
+              if secret:
+                  ts = str(round(time.time() * 1000))
+                  s = ts + "\n" + secret
+                  d = hmac.new(secret.encode(), s.encode(), hashlib.sha256).digest()
+                  sign = urllib.parse.quote_plus(base64.b64encode(d))
+                  url += ("&" if "?" in url else "?") + "timestamp=" + ts + "&sign=" + sign
+              data = json.dumps(payload).encode()
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  body = r.read().decode()
+              if json.loads(body).get("errcode") != 0:
+                  raise SystemExit("DingTalk rejected: " + body)
+
+          if new_items:
+              chunks = [new_items[i:i + 15] for i in range(0, len(new_items), 15)]
+              for chunk in chunks:
+                  lines = ["### 🔔 GitHub 有 %d 条新通知" % len(new_items), ""]
+                  for emoji, repo, rz, title, url in chunk:
+                      t = (title or "")[:120]
+                      lines.append("- %s **%s** · %s" % (emoji, repo, rz))
+                      lines.append("  [%s](%s)" % (t, url))
+                  push("\n".join(lines))
+                  time.sleep(1)
+              print("Pushed %d new notification(s) in %d message(s)." % (len(new_items), len(chunks)))
+          elif event == "workflow_dispatch":
+              push("### ✅ GitHub → 钉钉 连接正常\n\n- 轮询成功，当前没有新通知。\n- 首次运行只建立基线，之后有新通知才会推送。")
+              print("Test ping sent.")
+          else:
+              print("No new notifications.")
+
+          with open(STATE, "w", encoding="utf-8") as f:
+              json.dump({"threads": threads_state}, f)
+          PY
