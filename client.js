@@ -3124,7 +3124,7 @@ function countChecks(plugins, kinds) {
         // 不拆的话 Array.isArray 对信封恒 false → 合并静默失效，停用后行仍显示"运行中"。
         const t1 = performance.now();
         try {
-          const bundles = unwrapEnvelope(await pmFace?.listBundles?.());
+          const bundles = unwrapEnvelope(await pmFace?.listBundles?.({}));
           markPerf('listBundles', performance.now() - t1);
           if (Array.isArray(bundles)) {
             const enMap = new Map(bundles.map((b) => [b.name, b.enabled !== false]));
@@ -3264,7 +3264,7 @@ function countChecks(plugins, kinds) {
       const loadDetail = React.useCallback(async (name) => {
         setDetail((prev) => (prev ? { ...prev, loading: true, error: null } : { loading: true, error: null, bundle: null }));
         try {
-          const bundlesRaw = pmFace && pmFace.listBundles ? await pmFace.listBundles() : null;
+          const bundlesRaw = pmFace && pmFace.listBundles ? await pmFace.listBundles({}) : null;
           const bundles = unwrapEnvelope(bundlesRaw);
           const bundle = Array.isArray(bundles) ? bundles.find((b) => b && b.name === name) || null : null;
           setDetail({ loading: false, error: null, bundle });
