@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.14 (2026-12-15)
+
+### English
+
+- **Fixed: plugin details on newer DSH versions** — The plugin details dialog no longer fails to open on DSH 0.3.0-rc.1 and newer client builds.
+
+### 中文
+
+- **修复：新版 DSH 下插件详情打不开** — 在 DSH 0.3.0-rc.1 等新版客户端上，「插件详情」不再报错，可正常打开。
+
 ## 0.3.13 (2026-12-09)
 
 ### English
