@@ -220,6 +220,19 @@ window.__ModuleLoader__.load({
         detailLoadFailed: '加载详情失败：{error}',
         detailRepo: '仓库',
         detailSectionRepoHint: '打开该插件的源码仓库',
+        // ---- 更新说明点击气泡 ----
+        notesBtn: '更新说明',
+        notesPopTitle: 'v{version} 更新内容',
+        notesLoading: '正在获取更新说明…',
+        notesEmpty: '该插件未提供本次更新的说明',
+        notesNoRepo: '未找到该插件的仓库地址，无法获取更新说明',
+        notesFailed: '获取失败：{error}',
+        notesRetry: '重试',
+        notesOpenRelease: '打开 Release 页',
+        notesFromChangelog: '内容来自包内 CHANGELOG',
+        notesFromTag: '内容来自版本标签说明',
+        notesOpenTag: '打开标签页',
+        notesClose: '关闭',
         footerGithub: 'GitHub',
         footerIssues: '有任何问题或建议，欢迎提 Issue',
         detailActionUpdate: '更新到最新',
@@ -619,6 +632,19 @@ window.__ModuleLoader__.load({
         detailLoadFailed: 'Failed to load details: {error}',
         detailRepo: 'Repository',
         detailSectionRepoHint: 'Open this plugin source repository',
+        // ---- update notes popover ----
+        notesBtn: 'Notes',
+        notesPopTitle: "What's new in v{version}",
+        notesLoading: 'Fetching release notes…',
+        notesEmpty: 'No release notes provided for this update',
+        notesNoRepo: 'Repository not found for this plugin; cannot fetch notes',
+        notesFailed: 'Failed to fetch: {error}',
+        notesRetry: 'Retry',
+        notesOpenRelease: 'Open release page',
+        notesFromChangelog: 'From bundled CHANGELOG',
+        notesFromTag: 'From tag message',
+        notesOpenTag: 'Open tag page',
+        notesClose: 'Close',
         footerGithub: 'GitHub',
         footerIssues: 'Questions or ideas? Open an issue',
         detailActionUpdate: 'Update to latest',
@@ -1141,6 +1167,27 @@ html[data-platform='darwin'] .dpk-ignorepop-backing{background:var(--dsw-alias-b
 .dpk-ignorepop-item:disabled{opacity:.4;cursor:default;}
 .dpk-ignorepop-item:disabled:hover{background:0 0;}
 .dpk-ignorepop-item small{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);}
+/* 更新说明气泡：复用 dpk-ignorepop 的三层表面（backing / material / layer），只补内容区样式 */
+.dpk-notespop{position:fixed;z-index:90;width:min(460px,calc(100vw - 16px));border-radius:var(--dsw-radius-lg,16px);box-shadow:var(--dsw-elevation-prominent);isolation:isolate;overflow:hidden;outline:none;}
+.dpk-notespop-list{position:relative;display:flex;flex-direction:column;max-height:min(420px,calc(100vh - 16px));}
+.dpk-notespop-head{display:flex;align-items:baseline;gap:8px;padding:10px 14px 6px;}
+.dpk-notespop-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dpk-notespop-name{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:${MONO};font-size:11px;line-height:18px;color:var(--dsw-alias-label-tertiary);}
+.dpk-notespop-close{flex:none;border:0;background:0 0;color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:13px;line-height:18px;padding:1px 5px;border-radius:6px;}
+.dpk-notespop-close:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);}
+.dpk-notespop-body{overflow:auto;padding:0 14px 10px;font-size:12px;line-height:19px;color:var(--dsw-alias-label-primary);}
+.dpk-notespop-state{display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:16px 14px;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);}
+.dpk-notespop-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px 9px;border-top:.5px solid var(--dsw-alias-border-l2);font-size:11.5px;line-height:18px;color:var(--dsw-alias-label-tertiary);}
+.dpk-notespop-src{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 气泡内极简 Markdown */
+.dpk-md-p{margin:6px 0;overflow-wrap:anywhere;}
+.dpk-md-h{margin:10px 0 4px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dpk-md-h.is-big{font-size:13px;line-height:20px;}
+.dpk-md-ul{margin:4px 0;padding-left:18px;}
+.dpk-md-li{margin:3px 0;overflow-wrap:anywhere;}
+.dpk-md-a{color:var(--dsw-alias-brand-primary);text-decoration:none;}
+.dpk-md-a:hover{text-decoration:underline;}
+.dpk-md-code{font-family:${MONO};font-size:11px;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2,Canvas));padding:1px 4px;border-radius:4px;overflow-wrap:anywhere;}
 .dpk-check.is-ignored{color:var(--dsw-alias-label-tertiary);border-color:var(--dsw-alias-border-l1);}
 /* 显示位置开关（与「只看可更新」同一形态） */
 .dpk-switch{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap;}
@@ -1739,6 +1786,43 @@ section[data-plugin-panel="true"][data-cx-pp="light"] .dpk-modal{background:rgba
       } catch (e) {
         return { ok: false, error: String(e?.message ?? e) };
       }
+    }
+
+    // 更新说明预览：host 半负责拉取与磁盘缓存；前端这里再套一层内存缓存
+    const notesInFlight = new Map(); // `${name}@${version}` → 进行中的 RPC，点击展开与后台预热复用同一请求
+    async function callFetchReleaseNotes(payload) {
+      const key = `${payload?.name}@${payload?.version}`;
+      const pending = notesInFlight.get(key);
+      if (pending) return pending;
+      const p = (async () => {
+        try {
+          const v = unwrapEnvelope(await rpcFace?.fetchReleaseNotes?.(payload));
+          return v ?? { found: false, note: 'no response' };
+        } catch (e) {
+          throw new Error(String(e?.message ?? e));
+        }
+      })();
+      notesInFlight.set(key, p);
+      try { return await p; } finally { notesInFlight.delete(key); }
+    }
+
+    // 查到更新后后台预热详情：不阻塞检查流程，并发上限 3，失败静默（点击时仍可重试）
+    function prefetchReleaseNotes(results) {
+      const items = Object.entries(results ?? {})
+        .filter(([, v]) => v?.status === 'update' && v?.latest)
+        .map(([name, v]) => ({ name, version: v.latest }))
+        .filter((it) => !notesMemCache.has(`${it.name}@${it.version}`) && !notesInFlight.has(`${it.name}@${it.version}`));
+      let i = 0;
+      const worker = async () => {
+        while (i < items.length) {
+          const it = items[i++];
+          try {
+            const data = await callFetchReleaseNotes(it);
+            if (data && typeof data === 'object') notesMemCache.set(`${it.name}@${it.version}`, data);
+          } catch { /* 后台预热失败不影响主流程 */ }
+        }
+      };
+      for (let k = 0; k < Math.min(3, items.length); k++) void worker();
     }
 
     // 后台安装队列（P2）：宿主半内存串行 worker，面板关了也在跑
@@ -2478,7 +2562,7 @@ function countChecks(plugins, kinds) {
       }, letter);
     }
 
-    function Row({ entry, checked, disabled, onToggle, opStatus, onUpdate, onCancelUpdate, queued, onIgnore, onRestore, busy, updateDisabled, terms, showTime, onOpenDetail }) {
+    function Row({ entry, checked, disabled, onToggle, opStatus, onUpdate, onCancelUpdate, queued, onIgnore, onRestore, busy, updateDisabled, terms, showTime, onOpenDetail, onOpenNotes }) {
       const gk = groupKeyOf(entry);
       const srcKind = entry.source?.kind;
       const ignored = Boolean(entry.ignored?.mode);
@@ -2567,6 +2651,16 @@ function countChecks(plugins, kinds) {
               'data-tip': t('detailOpen'),
               onClick: (e) => { e.stopPropagation(); onOpenDetail?.(entry); },
             }, t('rowDetail')),
+            // 更新说明入口：只在确有可更新版本时出现，点击展开气泡看该版本改了什么
+            spec && !entry.official
+              ? h('button', {
+                className: 'dpk-btn is-mini dpk-notesbtn',
+                type: 'button',
+                'aria-label': `${t('notesBtn')}：${entry.name}`,
+                'data-tip': t('notesBtn'),
+                onClick: (e) => { e.stopPropagation(); onOpenNotes?.(entry, e.currentTarget); },
+              }, t('notesBtn'))
+              : null,
             queued
               ? h('button', {
                 className: 'dpk-btn is-mini is-danger',
@@ -2744,6 +2838,203 @@ function countChecks(plugins, kinds) {
             'aria-label': t('ignorePlugin'),
             onClick: (e) => { e.stopPropagation(); pickRef.current?.('plugin'); },
           }, t('ignorePlugin'), h('small', null, t('ignorePluginHint'))),
+        ),
+      );
+    }
+
+    // 更新说明气泡：行内「更新说明」按钮点开，展示待更新版本的发布说明。
+    // 表面复用 IgnorePop 三层模式（backing / material / 内容）；点外部 / Esc / 滚动自动关闭。
+    // 数据：宿主半 fetchReleaseNotes（GitHub Releases 优先、包内 CHANGELOG 兜底、磁盘缓存），
+    // 前端再加一层内存缓存：同一版本的气泡关了再开不重复打 RPC。
+    const notesMemCache = new Map(); // `${name}@${version}` → 宿主返回结果
+
+    // 极简 Markdown 渲染（只覆盖 release notes 常见形态：标题 / 列表 / 段落 / 行内链接、加粗、行内代码）。
+    // 全程用 h() 构建元素、不拼 HTML 字符串，天然防注入。
+    function notesInlineParse(text, keyBase) {
+      const nodes = [];
+      const re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+      let last = 0;
+      let i = 0;
+      for (let m; (m = re.exec(text)) !== null; ) {
+        if (m.index > last) nodes.push(text.slice(last, m.index));
+        if (m[1] != null) {
+          nodes.push(h('a', {
+            key: `${keyBase}-a${i}`,
+            className: 'dpk-md-a',
+            href: m[2],
+            target: '_blank',
+            rel: 'noreferrer',
+            onClick: (e) => e.stopPropagation(),
+          }, m[1]));
+        } else if (m[3] != null) {
+          nodes.push(h('strong', { key: `${keyBase}-b${i}` }, m[3]));
+        } else {
+          nodes.push(h('code', { key: `${keyBase}-c${i}`, className: 'dpk-md-code' }, m[4]));
+        }
+        last = re.lastIndex;
+        i += 1;
+      }
+      if (last < text.length) nodes.push(text.slice(last));
+      return nodes;
+    }
+
+    function NotesBody({ body }) {
+      const lines = String(body ?? '').split(/\r?\n/);
+      const blocks = [];
+      let para = [];
+      let list = null;
+      const flushPara = () => {
+        if (para.length) {
+          blocks.push(h('p', {
+            key: `p${blocks.length}`,
+            className: 'dpk-md-p',
+          }, notesInlineParse(para.join(' '), `p${blocks.length}`)));
+          para = [];
+        }
+      };
+      const flushList = () => {
+        if (list) {
+          blocks.push(h('ul', { key: `ul${blocks.length}`, className: 'dpk-md-ul' }, list));
+          list = null;
+        }
+      };
+      for (const raw of lines) {
+        const line = raw.replace(/\s+$/, '');
+        const head = line.match(/^(#{1,6})\s+(.*)$/);
+        const li = line.match(/^\s*[-*+]\s+(.+)$/) || line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (head) {
+          flushList();
+          flushPara();
+          blocks.push(h('div', {
+            key: `h${blocks.length}`,
+            className: `dpk-md-h${head[1].length <= 2 ? ' is-big' : ''}`,
+          }, notesInlineParse(head[2], `h${blocks.length}`)));
+        } else if (li) {
+          flushPara();
+          if (!list) list = [];
+          list.push(h('li', {
+            key: `li${blocks.length}-${list.length}`,
+          }, notesInlineParse(li[1], `li${blocks.length}-${list.length}`)));
+        } else if (!line.trim()) {
+          flushList();
+          flushPara();
+        } else {
+          flushList();
+          para.push(line);
+        }
+      }
+      flushList();
+      flushPara();
+      return h('div', { className: 'dpk-md' },
+        blocks.length ? blocks : [h('p', { key: 'p0', className: 'dpk-md-p' }, '—')]);
+    }
+
+    function NotesPop({ pop, onClose }) {
+      const ref = React.useRef(null);
+      // 挂载即取内存缓存命中；未命中进入 loading 并在 effect 里发起 RPC。
+      // 组件按 `${name}@${version}` key 重挂载（见挂载点），无需处理 pop 变更的状态残留。
+      const [state, setState] = React.useState(() => {
+        const hit = pop ? notesMemCache.get(`${pop.entry.name}@${pop.version}`) : null;
+        return hit ? { kind: 'done', data: hit } : { kind: 'loading' };
+      });
+      const loadSeq = React.useRef(0);
+      const load = React.useCallback(async () => {
+        if (!pop) return;
+        const seq = loadSeq.current + 1;
+        loadSeq.current = seq;
+        setState({ kind: 'loading' });
+        try {
+          const v = await callFetchReleaseNotes({ name: pop.entry.name, version: pop.version });
+          if (seq !== loadSeq.current) return;
+          const data = v && typeof v === 'object' ? v : { found: false, note: 'no response' };
+          notesMemCache.set(`${pop.entry.name}@${pop.version}`, data);
+          setState({ kind: 'done', data });
+        } catch (e) {
+          if (seq !== loadSeq.current) return;
+          setState({ kind: 'error', message: String(e?.message ?? e) });
+        }
+      }, [pop]);
+      React.useEffect(() => {
+        if (!pop) return undefined;
+        if (state.kind === 'loading') void load();
+        const onKey = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose?.(); }
+        };
+        const onDown = (e) => {
+          // 点在触发按钮上不关：交给按钮自己的 onClick 做开合切换，避免先关后开的闪跳
+          if (ref.current && !ref.current.contains(e.target) && !(pop.anchor?.contains?.(e.target))) onClose?.();
+        };
+        const onScroll = (e) => {
+          // 弹框内部内容滚动不能关气泡，只响应页面/外部滚动
+          if (ref.current && (ref.current === e.target || ref.current.contains(e.target))) return;
+          onClose?.();
+        };
+        window.addEventListener('keydown', onKey, true);
+        document.addEventListener('mousedown', onDown, true);
+        window.addEventListener('scroll', onScroll, true);
+        window.addEventListener('blur', onClose);
+        return () => {
+          window.removeEventListener('keydown', onKey, true);
+          document.removeEventListener('mousedown', onDown, true);
+          window.removeEventListener('scroll', onScroll, true);
+          window.removeEventListener('blur', onClose);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- state 只在挂载时读一次，重试走按钮
+      }, [pop, onClose]);
+      if (!pop) return null;
+      const data = state.kind === 'done' ? state.data : null;
+      const found = Boolean(data?.found && typeof data.body === 'string' && data.body);
+      return h('div', {
+        ref,
+        className: 'dpk-notespop',
+        role: 'dialog',
+        tabIndex: -1,
+        'aria-label': t('notesPopTitle', { version: pop.version }),
+        style: { left: pop.left, top: pop.top, ...(pop.z != null ? { zIndex: pop.z } : null) },
+        onClick: (e) => e.stopPropagation(),
+      },
+        // 两个装饰层必须在内容层之前，都靠 z-index:-1 与根的 isolation 兜住
+        h('div', { className: 'dpk-ignorepop-layer dpk-ignorepop-backing' }),
+        h('div', { className: 'dpk-ignorepop-layer dpk-ignorepop-material' }),
+        h('div', { className: 'dpk-notespop-list' },
+          h('div', { className: 'dpk-notespop-head' },
+            h('span', { className: 'dpk-notespop-title' }, t('notesPopTitle', { version: pop.version })),
+            h('span', { className: 'dpk-notespop-name' }, pop.entry.name),
+            h('button', {
+              className: 'dpk-notespop-close',
+              type: 'button',
+              'aria-label': t('notesClose'),
+              onClick: (e) => { e.stopPropagation(); onClose?.(); },
+            }, '✕'),
+          ),
+          state.kind === 'loading'
+            ? h('div', { className: 'dpk-notespop-state' }, t('notesLoading'))
+            : state.kind === 'error'
+            ? h('div', { className: 'dpk-notespop-state' },
+                t('notesFailed', { error: state.message }),
+                h('button', {
+                  className: 'dpk-btn is-mini',
+                  type: 'button',
+                  onClick: (e) => { e.stopPropagation(); void load(); },
+                }, t('notesRetry')))
+            : !found
+            ? h('div', { className: 'dpk-notespop-state' }, data?.note === 'no-repo' ? t('notesNoRepo') : t('notesEmpty'))
+            : h('div', { className: 'dpk-notespop-body' }, h(NotesBody, { body: data.body })),
+          found
+            ? h('div', { className: 'dpk-notespop-foot' },
+                h('span', { className: 'dpk-notespop-src' },
+                  data.source === 'changelog' ? t('notesFromChangelog')
+                    : data.source === 'tag' ? t('notesFromTag') : ''),
+                data.url
+                  ? h('a', {
+                    className: 'dpk-md-a',
+                    href: data.url,
+                    target: '_blank',
+                    rel: 'noreferrer',
+                    onClick: (e) => e.stopPropagation(),
+                  }, data.source === 'tag' ? t('notesOpenTag') : t('notesOpenRelease'))
+                  : null)
+            : null,
         ),
       );
     }
@@ -2940,6 +3231,8 @@ function countChecks(plugins, kinds) {
       const [confirmOp, setConfirmOp] = React.useState(null); // 待二次确认的批量操作
       // 忽略粒度气泡：{ left, top, names, versionDisabled, hint, anchor }；null = 关闭
       const [ignorePop, setIgnorePop] = React.useState(null);
+      // 更新说明气泡：{ left, top, entry, version, anchor }；null = 关闭
+      const [notesPop, setNotesPop] = React.useState(null);
       // 导出：弹框状态（null = 未打开）+ 预演结果 + 已勾选配置项 + 运行中标记
       const [exportState, setExportState] = React.useState(null);
       const [exportPlan, setExportPlan] = React.useState(null);
@@ -3421,6 +3714,8 @@ function countChecks(plugins, kinds) {
             ...s,
             [kind]: { status: 'done', counts: r.counts ?? null, error: null, connErr, firstErrorNote },
           }));
+          // 查到更新即后台预热更新说明，点击时秒开
+          prefetchReleaseNotes(results);
         } catch (e) {
           markPerf(`checkGroup:${kind}(failed)`, performance.now() - t0);
           setCheckState((s) => ({
@@ -3870,6 +4165,28 @@ function countChecks(plugins, kinds) {
         if (r?.ok) applyIgnored(r.ignored);
         else setErr(t('ignoreFailed', { err: String(r?.error ?? '') }));
       };
+
+      // 更新说明气泡贴着触发按钮定位；目标版本取检查结果里的 latest。
+      // 点击交互：点按钮展开，再点同一按钮或关闭按钮/点外部/Esc/页面滚动关闭。
+      const openNotesPop = React.useCallback((entry, anchor) => {
+        const ver = normCheck(entry)?.latest ?? '';
+        if (!entry?.name || !ver) return;
+        if (notesPop && notesPop.entry.name === entry.name && notesPop.version === ver) {
+          setNotesPop(null);
+          return;
+        }
+        const rect = anchor?.getBoundingClientRect?.() ?? null;
+        const w = Math.min(460, window.innerWidth - 16);
+        const hh = 420;
+        const left = rect ? Math.max(8, Math.min(rect.left, window.innerWidth - w - 8)) : 8;
+        const below = rect ? rect.bottom + 6 : 8;
+        const top = rect && below + hh > window.innerHeight - 8
+          ? Math.max(8, rect.top - hh - 6) : below;
+        setNotesPop({ left, top, z: 10000, entry, version: ver, anchor });
+      }, [notesPop]);
+      const closeNotesPop = React.useCallback(() => {
+        setNotesPop(null);
+      }, []);
 
       // 恢复更新提醒（与已有的「恢复批量快照 doRestore(id)」不是一回事，故独立命名）
       const doRestoreIgnored = async (names) => {
@@ -5545,6 +5862,7 @@ function countChecks(plugins, kinds) {
         queued: updateQueue.pending.some((p) => p.name === entry.name),
         onCancelUpdate: onRowCancel,
         onOpenDetail: openDetail,
+        onOpenNotes: (entry, anchor) => openNotesPop(entry, anchor),
         onIgnore: (entry, anchor) => openIgnorePop([entry.name], anchor),
         onRestore: (entry) => { void doRestoreIgnored([entry.name]); },
         busy: batchRunning,
@@ -5589,6 +5907,11 @@ function countChecks(plugins, kinds) {
         detailConfirmModal,
         settingsModal,
         h(IgnorePop, { pop: ignorePop, onPick: doPickIgnore, onClose: closeIgnorePop }),
+        h(NotesPop, {
+          key: notesPop ? `${notesPop.entry.name}@${notesPop.version}` : 'none',
+          pop: notesPop,
+          onClose: closeNotesPop,
+        }),
         h(InstallSourcePop, { pop: installMenu, onPick: pickInstallSource, onClose: closeInstallMenu }),
         h(InstallSourcePop, { pop: registryMenu, onPick: pickRegistry, onClose: closeRegistryMenu }),
         h(InstallSourcePop, { pop: sortMenu, onPick: pickSort, onClose: closeSortMenu }),
@@ -5907,6 +6230,15 @@ function countChecks(plugins, kinds) {
           result: { mode: 'src-json' },
         },
         {
+          id: 'dsh-plugin-keeper#dsh-plugin-keeper/fetchReleaseNotes',
+          service: 'PluginKeeperService',
+          namespace: 'dsh-plugin-keeper',
+          method: 'fetchReleaseNotes',
+          invocation: { kind: 'direct' },
+          parameters: [INPUT_PARAM],
+          result: { mode: 'src-json' },
+        },
+        {
           id: 'dsh-plugin-keeper#dsh-plugin-keeper/getSettings',
           service: 'PluginKeeperService',
           namespace: 'dsh-plugin-keeper',
@@ -6213,6 +6545,7 @@ function countChecks(plugins, kinds) {
         } catch { /* 隐私模式等忽略 */ }
         const res = unwrapEnvelope(await rpcFace?.checkUpdates?.());
         try { if (bootKey) window.localStorage?.setItem(BOOT_KEY, bootKey); } catch { /* ignore */ }
+        prefetchReleaseNotes(res?.results);
         // 用快照按「只看可更新」同口径重算，避免 counts.update 把官方/已忽略也计入导致提示数偏大。
         const exact = await computeUpdatableCountFromSnapshot();
         const n = exact != null ? exact : Number(res?.counts?.update ?? 0);
@@ -6270,6 +6603,7 @@ function countChecks(plugins, kinds) {
             if (now - lastPeriodicAttempt < PERIODIC_ATTEMPT_GAP_MS) return;
             lastPeriodicAttempt = now;
             const res = unwrapEnvelope(await rpcFace?.checkUpdates?.());
+            prefetchReleaseNotes(res?.results);
             const exactP = await computeUpdatableCountFromSnapshot();
             const n = exactP != null ? exactP : Number(res?.counts?.update ?? 0);
             notifyUpdateTip(n);

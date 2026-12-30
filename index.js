@@ -466,6 +466,255 @@ async function recordUpdate(name, version) {
   }
 }
 
+// ---------- 更新说明预览（release notes）----------
+// 「检测到有更新 → 行内更新说明按钮 → 悬浮气泡展示」的数据源：
+// ① GitHub Releases（GitHub 来源取 source.repo；npm 来源取 package.json repository 归一的 owner/repo）；
+// ② 包内 CHANGELOG.md 对应版本小节兜底（零网络）；
+// 都拿不到 → found:false（前端显示「未提供说明」，不猜不编）。
+// 结果按 `${name}@${version}` 落盘 $DSH_HOME/plugin-keeper-notes.json：
+// 拿到正文的按版本不可变、永久缓存；没拿到的只缓存 6 小时（作者可能后补 release）；
+// GitHub 请求异常（限流/网络）不落缓存，直接把原因抛回前端，保留「重试」。
+
+const NOTES_FILE = 'plugin-keeper-notes.json';
+const NOTES_NEG_TTL_MS = 6 * 60 * 60 * 1000;
+
+function notesPathOf() {
+  const home = serviceBridge?.profile?.home
+    || process.env.DSH_HOME
+    || join(homedir(), '.dsh');
+  return join(home, NOTES_FILE);
+}
+
+async function readNotes() {
+  const raw = await readJsonSafe(notesPathOf());
+  const notes = raw?.notes && typeof raw.notes === 'object' && !Array.isArray(raw.notes) ? raw.notes : {};
+  return { version: 1, notes };
+}
+
+async function writeNotes(data) {
+  const path = notesPathOf();
+  await writeFile(path, `${JSON.stringify(data, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  await chmod(path, 0o600).catch(() => {});
+}
+
+/** CHANGELOG.md 版本小节抽取：宽松匹配 `## [0.3.13]` / `## v0.3.13` / `## 0.3.13 (日期)` 等标题形态。 */
+function extractChangelogSection(text, ver) {
+  const esc = String(ver).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const headRe = new RegExp(`^#{1,4}\\s+\\[?v?${esc}\\]?(\\(|\\s|$|[)）:：_\\-])`, 'i');
+  const levelRe = /^(#{1,4})\s+/;
+  const lines = String(text ?? '').split(/\r?\n/);
+  let start = -1;
+  let level = 2;
+  for (let i = 0; i < lines.length; i++) {
+    if (headRe.test(lines[i])) {
+      start = i;
+      level = lines[i].match(levelRe)?.[1]?.length ?? 2;
+      break;
+    }
+  }
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = lines[i].match(levelRe);
+    if (m && m[1].length <= level) break; // 撞到同级/更高级标题即小节结束
+    out.push(lines[i]);
+  }
+  const body = out.join('\n').trim();
+  return body || null;
+}
+
+/** GitHub Releases 按 tag 匹配：v{ver} → {ver} → 全量列表逐条 stripV 比对（容忍 tag 带前缀/后缀）。 */
+async function fetchReleaseFromGithub(repo, ver, opts) {
+  const headers = { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
+  const reqOpts = { ...opts, headers };
+  const base = `https://api.github.com/repos/${repo}/releases`;
+  for (const tag of [`v${ver}`, String(ver)]) {
+    const r = await fetchJson(`${base}/tags/${encodeURIComponent(tag)}`, reqOpts);
+    if (!r.notFound && r.json && typeof r.json === 'object') return r.json;
+  }
+  const list = await fetchJson(`${base}?per_page=30`, reqOpts);
+  if (!list.notFound && Array.isArray(list.json)) {
+    const hit = list.json.find((rel) => {
+      const tag = stripV(typeof rel?.tag_name === 'string' ? rel.tag_name : '');
+      return tag === ver || tag.endsWith(`-${ver}`);
+    });
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** GitHub tag 文案兜底：作者只打 tag 不发 Release 时，读 annotated tag 的 message（lightweight tag 退到 commit message）。 */
+async function fetchTagMessageFromGithub(repo, ver, opts) {
+  const headers = { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
+  const reqOpts = { ...opts, headers };
+  const base = `https://api.github.com/repos/${repo}`;
+  const readTag = async (tag) => {
+    const r = await fetchJson(`${base}/git/ref/tags/${encodeURIComponent(tag)}`, reqOpts);
+    if (r.notFound || !r.json?.object?.sha) return null;
+    const { sha, type } = r.json.object;
+    const detail = type === 'tag'
+      ? await fetchJson(`${base}/git/tags/${encodeURIComponent(sha)}`, reqOpts)
+      : type === 'commit'
+        ? await fetchJson(`${base}/git/commits/${encodeURIComponent(sha)}`, reqOpts)
+        : null;
+    const raw = detail?.json?.message;
+    if (typeof raw !== 'string') return null;
+    // annotated tag 常带 PGP 签名块，展示时裁掉
+    const body = raw.replace(/-----BEGIN PGP SIGNATURE-----[\s\S]*$/i, '').trim();
+    if (body) return { tag, body, url: `https://github.com/${repo}/tree/${encodeURIComponent(tag)}` };
+    return null;
+  };
+  for (const tag of [`v${ver}`, String(ver)]) {
+    const hit = await readTag(tag);
+    if (hit) return hit;
+  }
+  // 候选名带前后缀时，再从 tags 列表兜底匹配
+  const list = await fetchJson(`${base}/tags?per_page=100`, reqOpts);
+  if (!list.notFound && Array.isArray(list.json)) {
+    for (const t of list.json) {
+      const name = typeof t?.name === 'string' ? t.name : '';
+      if ((stripV(name) === ver || stripV(name).endsWith(`-${ver}`))
+        && name !== `v${ver}` && name !== String(ver)) {
+        const hit = await readTag(name);
+        if (hit) return hit;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 拉取某插件待更新版本的发布说明。input: { name, version? }
+ * version 缺省时退回宿主 lastCheck 里该插件的最新版本（要求先检查过更新）。
+ */
+async function fetchReleaseNotesCore(input) {
+  const name = typeof input?.name === 'string' ? input.name : '';
+  const verIn = typeof input?.version === 'string' ? stripV(input.version) : '';
+  if (!name) throw new Error('没有指定插件');
+
+  const { plugins } = await collectInventory();
+  const plugin = plugins.find((p) => p.name === name);
+  if (!plugin || plugin.official) throw new Error('插件不存在或为官方插件');
+  const kind = plugin.source?.kind;
+  if (kind !== 'npm' && kind !== 'github') throw new Error(`来源 ${kind ?? '(未知)'} 不支持更新说明`);
+
+  let ver = verIn;
+  if (!ver) {
+    const c = (await readState()).lastCheck?.results?.[name];
+    ver = c?.status === 'update' && typeof c.latest === 'string' ? stripV(c.latest) : '';
+  }
+  if (!ver) throw new Error('没有可用的目标版本（请先检查更新）');
+
+  const cacheKey = `${name}@${ver}`;
+  const cache = await readNotes();
+  const hit = cache.notes[cacheKey];
+  if (hit?.found === true) return { ok: true, name, version: ver, cached: true, ...hit };
+  if (hit?.found === false && typeof hit.fetchedAt === 'string'
+    && Date.now() - Date.parse(hit.fetchedAt) < NOTES_NEG_TTL_MS) {
+    return { ok: true, name, version: ver, cached: true, ...hit };
+  }
+
+  const state = await readState();
+  const proxyUrl = composeProxyUrl(state.proxyUrl, state.proxyUser, state.proxyPass);
+  // 同一批请求共享选项：代理确认不可达后自动转为直连，避免逐个请求重复等代理超时
+  const netOpts = { proxyUrl };
+
+  // ① GitHub Releases（npm 来源从 package.json repository 归一；拿不到仓库则直接走 ②）
+  const repo = kind === 'github' ? repoOf(plugin) : (githubRepoKey(plugin.repoUrl ?? '') ?? '');
+  let githubErr = null;
+  let rel = null;
+  if (/^[^/]+\/[^/]+$/.test(repo)) {
+    try {
+      rel = await fetchReleaseFromGithub(repo, ver, netOpts);
+    } catch (e) {
+      githubErr = e; // 异常不吞：若 CHANGELOG 也没有，把原因抛回前端（不落负缓存）
+    }
+  }
+  const body = typeof rel?.body === 'string' ? rel.body.trim() : '';
+  if (rel && body) {
+    const rec = {
+      found: true,
+      source: 'release',
+      title: typeof rel.name === 'string' ? rel.name : '',
+      tag: typeof rel.tag_name === 'string' ? rel.tag_name : null,
+      url: typeof rel.html_url === 'string' ? rel.html_url : null,
+      body,
+      fetchedAt: new Date().toISOString(),
+    };
+    await withStateLock(async () => {
+      const latest = await readNotes();
+      latest.notes[cacheKey] = rec;
+      await writeNotes(latest);
+    });
+    return { ok: true, name, version: ver, cached: false, ...rec };
+  }
+
+  // ② GitHub tag 文案兜底（作者只打 tag 不发 Release，如 dsh-image-lightbox-plus）
+  if (/^[^/]+\/[^/]+$/.test(repo)) {
+    try {
+      const tg = await fetchTagMessageFromGithub(repo, ver, netOpts);
+      if (tg) {
+        const rec = {
+          found: true,
+          source: 'tag',
+          title: '',
+          tag: tg.tag,
+          url: tg.url,
+          body: tg.body,
+          fetchedAt: new Date().toISOString(),
+        };
+        await withStateLock(async () => {
+          const latest = await readNotes();
+          latest.notes[cacheKey] = rec;
+          await writeNotes(latest);
+        });
+        return { ok: true, name, version: ver, cached: false, ...rec };
+      }
+    } catch (e) {
+      if (!githubErr) githubErr = e;
+    }
+  }
+
+  // ③ 包内 CHANGELOG.md 兜底（零网络）
+  try {
+    const md = await readFile(join(plugin.installedPath, 'CHANGELOG.md'), 'utf8');
+    const section = extractChangelogSection(md, ver);
+    if (section) {
+      const rec = {
+        found: true,
+        source: 'changelog',
+        title: '',
+        tag: null,
+        url: null,
+        body: section,
+        fetchedAt: new Date().toISOString(),
+      };
+      await withStateLock(async () => {
+        const latest = await readNotes();
+        latest.notes[cacheKey] = rec;
+        await writeNotes(latest);
+      });
+      return { ok: true, name, version: ver, cached: false, ...rec };
+    }
+  } catch { /* 包内没有 CHANGELOG.md */ }
+
+  if (githubErr) throw githubErr;
+
+  // ④ 都没有：负缓存 6 小时（作者可能后补 release），前端显示「未提供说明」
+  const neg = {
+    found: false,
+    source: null,
+    note: repo ? 'no-release' : 'no-repo',
+    fetchedAt: new Date().toISOString(),
+  };
+  await withStateLock(async () => {
+    const latest = await readNotes();
+    latest.notes[cacheKey] = neg;
+    await writeNotes(latest);
+  });
+  return { ok: true, name, version: ver, cached: false, ...neg };
+}
+
 /**
  * 盘点播种 + 版本漂移检测：就地给每个 plugin 挂上 p.times（浏览器排序用），
  * 并按需播种/落账写盘。任何失败都不影响盘点主流程。
@@ -837,7 +1086,8 @@ function resetGithubTokenCache() { ghTokenCache = { value: undefined, expires: 0
  * 4xx/5xx 的响应体可能是 {"message":"Not Found"} —— 转成错误信息带上。
  * GitHub 请求自动附加认证 token（若可得），把匿名 60 次/小时提升到 5000 次/小时。
  */
-async function fetchJson(url, { proxyUrl, headers = {}, timeoutMs = 8000 } = {}) {
+async function fetchJson(url, opts = {}) {
+  const { headers = {}, timeoutMs = 8000 } = opts;
   const isGithub = isGithubHost(url);
   let authHeader = {};
   if (isGithub) {
@@ -852,7 +1102,7 @@ async function fetchJson(url, { proxyUrl, headers = {}, timeoutMs = 8000 } = {})
   });
   let res;
   try {
-    res = await attempt(dispatcherFor(url, proxyUrl), timeoutMs);
+    res = await attempt(opts.noProxy ? directDispatcherFor(url) : dispatcherFor(url, opts.proxyUrl), timeoutMs);
   } catch (e) {
     // 智能降级：GitHub 请求经面板代理失败（典型：TUN/透明代理环境下双重代理导致
     // 连接超时或 TLS 握手不稳）→ 用直连再试一次。npm registry 本就走直连，
@@ -866,6 +1116,7 @@ async function fetchJson(url, { proxyUrl, headers = {}, timeoutMs = 8000 } = {})
       || e?.code === 23 || e?.name === 'TimeoutError' || e?.name === 'AbortError'
       || /UND_ERR_CONNECT_TIMEOUT|Connect Timeout|TLS|ECONNREFU|ECONNRESET|socket hang up|aborted due to timeout|timed out/i.test(String(e?.message ?? e));
     if (!isGithub || !isConnErr) throw e;
+    opts.noProxy = true; // 同批后续 GitHub 请求直接直连，不再反复等代理超时
     res = await attempt(directDispatcherFor(url), Math.max(timeoutMs, 15000));
   }
   const code = res.statusCode;
@@ -1532,6 +1783,11 @@ export class PluginKeeperService extends TypertRemoteService {
       lastCheckAt: state.lastCheck?.at ?? null,
       ...publicProxySettings(state),
     };
+  }
+
+  /** 更新说明预览：行内「更新说明」按钮的数据源（GitHub Releases 优先，包内 CHANGELOG 兜底，落盘缓存）。 */
+  async fetchReleaseNotes(input) {
+    return fetchReleaseNotesCore(input);
   }
 
   /**
@@ -2406,6 +2662,7 @@ markRemoteMethods(PluginKeeperService.prototype, [
   'snapshot',
   'checkUpdates',
   'checkGroup',
+  'fetchReleaseNotes',
   'getSettings',
   'saveSettings',
   'setIgnoredUpdates',
