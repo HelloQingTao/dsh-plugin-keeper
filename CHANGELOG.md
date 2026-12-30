@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.15 (2026-12-30)
+
+### English
+
+- **Added: update notes on click** — Click "Update notes" to see what's new in a pending update; click again, press Esc, click outside or scroll the page to close.
+- **Added: notes on version tags** — Some plugins publish their notes on a version tag instead of a release page; those notes now show up too.
+- **Fixed: blank update notes** — Notes no longer stay empty or say "Not available" when an update is found.
+- **Fixed: long notes scroll to the end** — Long release notes can be scrolled all the way down without the window closing.
+- **Improved: notes ready before you click** — While checking for updates, details are fetched ahead of time so they appear right away.
+- **Improved: faster on a slow network** — When the network route is unavailable, notes load much sooner instead of spinning for a long time.
+
+### 中文
+
+- **新增：点开看更新说明** — 点「更新说明」就能看到这个版本改了什么，再点一下、按 Esc、点外面或滚动页面即可关掉。
+- **新增：版本标签上的说明也能看** — 有些插件把更新内容写在版本标签上而不是发布页，现在这些说明也能正常显示。
+- **修复：更新说明不再空白** — 查到更新后，说明不再一片空白或提示「未提供」。
+- **修复：长说明能滚到底** — 更新内容很长时可以在弹框里一直往下滚，不会一滚就消失。
+- **优化：提前备好说明** — 检查更新时顺手把说明取好，点开就能立刻看到，不用干等。
+- **优化：网络不顺时更快** — 网络通道不通时不再长时间转圈，说明更快出来。
+
 ## 0.3.14 (2026-12-15)
 
 ### English
